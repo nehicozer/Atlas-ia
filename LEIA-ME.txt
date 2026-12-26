@@ -1,0 +1,34 @@
+ATLAS IA - MVP 1.1
+
+REQUISITO: Node.js 18 ou superior.
+1. Extraia todos os arquivos do ZIP para uma pasta.
+2. Abra o terminal nessa pasta e execute: npm start
+3. Acesse http://127.0.0.1:4317
+4. Clique no botao + ao lado da caixa de mensagem e selecione 'Roteador inteligente gratuito'.
+5. Descreva sua tarefa, clique em 'Encontrar ferramentas', abra a ferramenta sugerida e copie o prompt.
+
+TESTES: npm test
+
+O roteador usa regras locais, nao um modelo de IA. Nao envia o pedido a servicos externos nem precisa de chave. As recomendacoes nao garantem que a API seja gratuita.
+As integracoes por API do projeto original continuam opcionais e podem gerar custos.
+A execucao de scripts JavaScript do projeto original NAO e isolada: execute somente scripts confiaveis.
+Nao exponha este servidor na internet; foi projetado para uso local.
+
+WINDOWS: Para abrir com dois cliques, execute Abrir-Atlas.bat dentro da pasta atlas.
+O navegador sera aberto automaticamente. Se a pagina aparecer antes do servidor iniciar, atualize-a com F5.
+Mantenha a janela de comandos aberta enquanto usa o Atlas.
+
+EQUIPE DE IAs: no botao Auto, selecione Equipe de IAs. Em Conexoes e modelos, configure as rotas Planejar (coordenador), Codar (executor) e Revisar (auditor). Cada etapa usa a resposta anterior. Exige conexoes de API validas e pode gerar cobranca. Nao executa codigo automaticamente.
+
+NOVIDADES: alternancia entre APIs de reserva em erros 429/402/503, e acompanhamento de seis etapas pelo painel Projeto. Veja PLANO-DO-PROJETO.md.
+
+SALA DE TRABALHO SEM API: clique no + ao lado da mensagem > Sala de trabalho sem API. Descreva o trabalho, copie a ordem do coordenador, abra a IA em outra aba, cole a resposta no painel, e repita na proxima coluna. As respostas ficam no armazenamento local do navegador, separadas por projeto. Nao limpe os dados do navegador sem fazer copia dos textos.
+
+CENTRAL DE CONTAS: clique no + > Central de contas. Abra cada site e use Continuar com Google quando a plataforma oferecer essa opcao. Marque manualmente os logins concluidos. O Atlas nao armazena senhas nem verifica sessao externa. Essa funcao nao implementa login unico (SSO).
+
+EQUIPE 8 IAs: a tela inicial agora abre na aba Equipe (8 IAs), com coordenador acima e oito paineis abaixo. Cada painel tem link oficial, ordem para copiar e resposta para colar. Os dados ficam no armazenamento local do navegador. Se ainda aparecer a tela antiga, feche o servidor, substitua os arquivos e recarregue com Ctrl+F5.
+
+
+EQUIPE VISUAL: a aba Equipe (8 IAs) e a tela inicial. O coordenador fica no centro, oito paineis ficam abaixo, e a previa HTML fica no canto superior direito. A previa e estatica e nao executa JavaScript. Para atualizar, execute Abrir-Atlas.bat da NOVA pasta extraida, nao um atalho antigo. Se a tela mostrar apenas Chat e Tarefas, voce esta usando a pasta antiga.
+
+ATUALIZACAO NA MESMA PASTA (WINDOWS): Baixe a nova versao Atlas-IA-MVP.zip na pasta Downloads. Feche o Atlas antigo e execute Atualizar-Atlas.bat NA PASTA ATUAL DO ATLAS. Ele procura o ZIP mais recente em Downloads, substitui apenas arquivos de codigo e preserva dados/. Depois abra Abrir-Atlas.bat e pressione F5. O F5 sozinho so recarrega arquivos ja instalados; ele nao baixa novas versoes. Nao execute ZIPs de fontes desconhecidas.

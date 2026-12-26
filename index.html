@@ -1,0 +1,145 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#131314">
+  <title>Atlas IA · Equipe Visual</title>
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+  <svg xmlns="http://www.w3.org/2000/svg" class="sprite" aria-hidden="true" focusable="false">
+    <defs>
+      <linearGradient id="brandGrad" x1="0" y1="0" x2="1" y2="1">
+        <stop offset="0" stop-color="#4285f4"/><stop offset=".5" stop-color="#9b72cb"/><stop offset="1" stop-color="#d96570"/>
+      </linearGradient>
+    </defs>
+    <symbol id="i-menu" viewBox="0 0 24 24"><path d="M3 18h18v-2H3v2zm0-5h18v-2H3v2zm0-7v2h18V6H3z"/></symbol>
+    <symbol id="i-edit" viewBox="0 0 24 24"><path d="M3 17.25V21h3.75L17.81 9.94l-3.75-3.75L3 17.25zM20.71 7.04a1 1 0 0 0 0-1.41l-2.34-2.34a1 1 0 0 0-1.41 0l-1.83 1.83 3.75 3.75 1.83-1.83z"/></symbol>
+    <symbol id="i-search" viewBox="0 0 24 24"><path d="M15.5 14h-.79l-.28-.27a6.5 6.5 0 1 0-.7.7l.27.28v.79l5 4.99L20.49 19l-4.99-5zm-6 0A4.5 4.5 0 1 1 14 9.5 4.5 4.5 0 0 1 9.5 14z"/></symbol>
+    <symbol id="i-sliders" viewBox="0 0 24 24"><path d="M3 17v2h6v-2H3zM3 5v2h10V5H3zm10 16v-2h8v-2h-8v-2h-2v6h2zM7 9v2H3v2h4v2h2V9H7zm14 4v-2H11v2h10zm-6-4h2V7h4V5h-4V3h-2v6z"/></symbol>
+    <symbol id="i-spark" viewBox="0 0 24 24"><path d="M19 9l1.25-2.75L23 5l-2.75-1.25L19 1l-1.25 2.75L15 5l2.75 1.25L19 9zm-7.5.5L9 4 6.5 9.5 1 12l5.5 2.5L9 20l2.5-5.5L17 12l-5.5-2.5zM19 15l-1.25 2.75L15 19l2.75 1.25L19 23l1.25-2.75L23 19l-2.75-1.25L19 15z"/></symbol>
+    <symbol id="i-mic" viewBox="0 0 24 24"><path d="M12 14a3 3 0 0 0 3-3V5a3 3 0 0 0-6 0v6a3 3 0 0 0 3 3zm5-3a5 5 0 0 1-10 0H5a7 7 0 0 0 6 6.92V21h2v-3.08A7 7 0 0 0 19 11h-2z"/></symbol>
+    <symbol id="i-arrow-up" viewBox="0 0 24 24"><path d="M11 20V7.83l-5.59 5.59L4 12l8-8 8 8-1.41 1.42L13 7.83V20h-2z"/></symbol>
+    <symbol id="i-screen" viewBox="0 0 24 24"><path d="M20 18c1.1 0 1.99-.9 1.99-2L22 6a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2H0v2h24v-2h-4zm-7-3.53v-2.19c-2.78 0-4.61.85-6 2.72.56-2.67 2.11-5.33 6-5.87V7l4 3.73-4 3.74z"/></symbol>
+    <symbol id="i-folder" viewBox="0 0 24 24"><path d="M10 4H4a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-8l-2-2z"/></symbol>
+    <symbol id="i-trash" viewBox="0 0 24 24"><path d="M6 19a2 2 0 0 0 2 2h8a2 2 0 0 0 2-2V7H6v12zM19 4h-3.5l-1-1h-5l-1 1H5v2h14V4z"/></symbol>
+    <symbol id="i-close" viewBox="0 0 24 24"><path d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></symbol>
+    <symbol id="i-plus" viewBox="0 0 24 24"><path d="M19 13h-6v6h-2v-6H5v-2h6V5h2v6h6v2z"/></symbol>
+    <symbol id="i-chat" viewBox="0 0 24 24"><path d="M20 2H4a2 2 0 0 0-2 2v18l4-4h14a2 2 0 0 0 2-2V4a2 2 0 0 0-2-2z"/></symbol>
+    <symbol id="i-apps" viewBox="0 0 24 24"><path d="M4 8h4V4H4v4zm6 12h4v-4h-4v4zm-6 0h4v-4H4v4zm0-6h4v-4H4v4zm6 0h4v-4h-4v4zm6-10v4h4V4h-4zm-6 4h4V4h-4v4zm6 6h4v-4h-4v4zm0 6h4v-4h-4v4z"/></symbol>
+    <symbol id="i-file" viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8l-6-6zm2 16H8v-2h8v2zm0-4H8v-2h8v2zm-3-5V3.5L18.5 9H13z"/></symbol>
+    <symbol id="i-code" viewBox="0 0 24 24"><path d="M9.4 16.6 4.8 12l4.6-4.6L8 6l-6 6 6 6 1.4-1.4zm5.2 0 4.6-4.6-4.6-4.6L16 6l6 6-6 6-1.4-1.4z"/></symbol>
+    <symbol id="i-play" viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></symbol>
+    <symbol id="i-check" viewBox="0 0 24 24"><path d="M9 16.17 4.83 12l-1.42 1.41L9 19 21 7l-1.41-1.41z"/></symbol>
+  </svg>
+
+  <div class="app" id="app">
+    <aside class="rail" aria-label="Barra de ícones">
+      <button class="rail-btn" id="menuBtn" type="button" title="Mostrar ou ocultar menu" aria-label="Mostrar ou ocultar menu"><svg class="ico"><use href="#i-menu"/></svg></button>
+      <button class="rail-btn rail-new" id="newChatBtn" type="button" title="Nova conversa" aria-label="Nova conversa"><svg class="ico"><use href="#i-edit"/></svg></button>
+      <button class="rail-btn" id="railSearch" type="button" title="Buscar conversas e projetos" aria-label="Buscar conversas e projetos"><svg class="ico"><use href="#i-search"/></svg></button>
+      <div class="rail-recents" id="railRecents" aria-label="Conversas recentes"></div>
+      <div class="rail-spacer"></div>
+      <button class="upgrade-orb" id="upgradeRail" type="button" title="Fazer upgrade — conecte mais IAs" aria-label="Fazer upgrade — conecte mais IAs">✦</button>
+      <button class="rail-btn" id="railSettings" type="button" title="Conexões e modelos" aria-label="Conexões e modelos"><svg class="ico"><use href="#i-sliders"/></svg></button>
+      <button class="rail-btn avatar" id="railApps" type="button" title="Aplicativos e catálogo" aria-label="Aplicativos e catálogo">A</button>
+    </aside>
+
+    <aside class="sidebar" id="sidebar" aria-label="Menu lateral">
+      <div class="sidebar-head">
+        <div class="brand"><svg class="ico brand-spark"><use href="#i-spark"/></svg><span class="brand-name">Atlas IA</span></div>
+        <button class="icon-btn" id="sidebarClose" type="button" title="Recolher menu" aria-label="Recolher menu"><svg class="ico"><use href="#i-close"/></svg></button>
+      </div>
+      <button class="new-chat-btn" id="sideNewChat" type="button"><svg class="ico"><use href="#i-edit"/></svg><span>Nova conversa</span></button>
+      <div class="side-search">
+        <svg class="ico"><use href="#i-search"/></svg>
+        <input id="search" type="search" placeholder="Buscar conversas e projetos" aria-label="Buscar conversas e projetos" autocomplete="off">
+      </div>
+      <div class="side-scroll">
+        <div class="side-section">
+          <div class="side-head"><span>Projetos</span><button class="mini-btn" id="newProject" type="button" title="Criar projeto" aria-label="Criar projeto"><svg class="ico"><use href="#i-plus"/></svg></button></div>
+          <div id="projects" class="side-list"></div>
+        </div>
+        <div class="side-section">
+          <div class="side-head"><span>Conversas</span></div>
+          <div id="chats" class="side-list"></div>
+        </div>
+      </div>
+      <div class="side-foot">
+        <button class="side-link" id="catalog" type="button"><svg class="ico"><use href="#i-spark"/></svg><span>Catálogo de IAs</span></button>
+        <button class="side-link" id="apps" type="button"><svg class="ico"><use href="#i-apps"/></svg><span>Aplicativos</span></button>
+        <button class="side-link" id="settings" type="button"><svg class="ico"><use href="#i-sliders"/></svg><span>Conexões e modelos</span></button>
+        <button class="upgrade-pill" id="upgradeBtn" type="button"><span class="upgrade-star">✦</span> Fazer upgrade</button>
+        <small class="local-note"><i class="dot"></i> Dados salvos neste computador</small>
+      </div>
+    </aside>
+    <div class="scrim" id="scrim"></div>
+
+    <main class="main">
+      <header class="topbar">
+        <nav class="tabs" aria-label="Seções">
+          <button class="tab active" id="tabChat" type="button" role="tab" aria-selected="true">Chat</button>
+          <button class="tab" id="tabTeam" type="button" role="tab" aria-selected="false">Equipe (8 IAs)</button>
+            <button class="tab" id="tabTasks" type="button" role="tab" aria-selected="false">Tarefas <span class="tab-count" id="taskCount" hidden></span></button>
+        </nav>
+        <div class="top-actions">
+          <button class="ghost-btn" id="projectToggle" type="button" title="Abrir painel do projeto" aria-label="Abrir painel do projeto"><svg class="ico"><use href="#i-folder"/></svg><span>Projeto</span></button>
+          <button class="ghost-btn danger" id="deleteChat" type="button" title="Excluir conversa" aria-label="Excluir conversa" hidden><svg class="ico"><use href="#i-trash"/></svg><span>Excluir</span></button>
+        </div>
+      </header>
+
+      <section class="view chat-view" id="chatView" aria-label="Conversa">
+        <div id="messages" class="messages" aria-live="polite"></div>
+        <div class="composer-zone" id="composerZone">
+          <div class="composer" id="composer">
+            <div id="attachment" class="attachment" hidden>
+              <img id="attachmentThumb" alt="Captura de tela anexada">
+              <div class="attachment-info"><strong>Captura de tela</strong><span>Será enviada com a próxima mensagem</span></div>
+              <button class="icon-btn" id="attachmentRemove" type="button" title="Remover captura" aria-label="Remover captura"><svg class="ico"><use href="#i-close"/></svg></button>
+            </div>
+            <textarea id="prompt" rows="1" placeholder="Peça ao Gemini" aria-label="Mensagem" autocomplete="off"></textarea>
+            <div id="mediaOptions" class="media-options" hidden></div>
+            <div class="composer-bar">
+              <button class="chip-btn round" id="toolsBtn" type="button" title="Ferramentas e anexos" aria-label="Ferramentas e anexos" aria-expanded="false"><svg class="ico"><use href="#i-plus"/></svg></button>
+              <button class="chip-btn" id="screenBtn" type="button" title="Compartilhar a tela com a próxima mensagem"><svg class="ico"><use href="#i-screen"/></svg><span class="chip-label">Compartilhar tela</span></button>
+              <button class="chip-btn" id="modelBtn" type="button" title="Escolher IAs e modo da resposta" aria-haspopup="true" aria-expanded="false"><svg class="ico spark-ico"><use href="#i-spark"/></svg><span id="modelBtnLabel">Auto</span></button>
+              <span class="bar-spacer"></span>
+              <button class="icon-btn mic-btn" id="micBtn" type="button" title="Ditar por voz" aria-label="Ditar por voz" aria-pressed="false"><svg class="ico"><use href="#i-mic"/></svg></button>
+              <button class="send-btn" id="sendBtn" type="button" title="Enviar" aria-label="Enviar"><svg class="ico"><use href="#i-arrow-up"/></svg></button>
+            </div>
+            <div id="toolsMenu" class="popover tools-popover" hidden></div>
+            <div id="modelMenu" class="popover model-popover" hidden></div>
+          </div>
+          <p class="disclaimer">O Atlas pode cometer erros. Confira as respostas importantes. <button class="link-btn" id="scopeBtn" type="button">Conversa geral</button></p>
+        </div>
+      </section>
+
+      <section class="view tasks-view" id="tasksView" aria-label="Tarefas" hidden>
+        <div class="tasks-wrap">
+          <div class="tasks-head">
+            <div><div class="eyebrow">TAREFAS</div><h1 id="tasksTitle">Tarefas do projeto</h1></div>
+            <button class="primary-btn" id="tasksNewProject" type="button"><svg class="ico"><use href="#i-plus"/></svg> Novo projeto</button>
+          </div>
+          <div id="tasksBody"></div>
+        </div>
+      </section>
+      <section class="view team-view" id="teamView" aria-label="Equipe de oito IAs" hidden><div id="teamDashboard"></div></section>
+    </main>
+
+    <aside class="inspector" id="inspector" aria-label="Painel do projeto" aria-hidden="true">
+      <div class="inspector-head">
+        <div class="eyebrow">PROJETO</div>
+        <button class="icon-btn" id="inspectorClose" type="button" title="Fechar painel" aria-label="Fechar painel"><svg class="ico"><use href="#i-close"/></svg></button>
+      </div>
+      <h2 id="projectTitle">Seu espaço</h2>
+      <div id="projectPanel"></div>
+    </aside>
+  </div>
+
+  <input id="filePicker" type="file" hidden>
+  <dialog id="dialog"><div id="dialogBody"></div></dialog>
+  <div id="toast" role="status" aria-live="polite"></div>
+  <script src="/app.js" type="module"></script>
+</body>
+</html>
