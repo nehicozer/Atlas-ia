@@ -867,11 +867,34 @@ function renderTeamDashboard() {
   const job=el('textarea');job.className='command-input';job.rows=3;job.placeholder='Peca ao coordenador: qual trabalho vamos realizar?';job.value=data.job||'';job.addEventListener('input',persist);
   center.append(job,el('p','A ordem de cada IA e preparada aqui. A execucao gratuita usa copiar e colar nos sites oficiais.','muted small-text'));
   const preview=el('section',undefined,'live-preview');
-  preview.append(el('h3','PREVIA DO APLICATIVO'),el('p','Cole HTML gerado por uma IA para visualizar a interface nesta janela.','muted small-text'));
+  preview.append(el('h3','PREVIA DO APLICATIVO'),el('p','Veja o Atlas rodando ou o HTML que uma IA mandou. No código das IAs, botões e scripts não funcionam.','muted small-text'));
   const previewCode=el('textarea');previewCode.rows=3;previewCode.placeholder='Cole aqui um documento HTML completo para visualizar';previewCode.value=data.preview||'';
   const frame=el('iframe');frame.className='preview-frame';frame.setAttribute('sandbox','');frame.title='Previa estatica do HTML';
-  const updatePreview=()=>{frame.srcdoc=previewCode.value||'<div style="font-family:Arial;padding:24px;color:#666;text-align:center">Sua previa aparecera aqui.</div>';persist();};
-  previewCode.addEventListener('input',updatePreview);preview.append(previewCode,frame);
+  // Janela do proprio Atlas, separada da previa do codigo das IAs (que continua sem executar scripts).
+  const inside=window.self!==window.top; // evita um Atlas dentro do outro sem fim
+  const live=el('iframe');live.className='preview-live';live.title='Atlas rodando';
+  const screen=el('div',undefined,'preview-screen');screen.append(live,frame);
+  const fit=()=>{const w=screen.clientWidth,h=screen.clientHeight;if(!w||!h)return;const base=Math.max(1200,w),k=w/base;live.style.width=base+'px';live.style.height=h/k+'px';live.style.transform='scale('+k+')';};
+  new ResizeObserver(fit).observe(screen);
+  // A previa mostra o HTML colado a mao ou o que veio dentro da resposta de uma IA (sem executar JavaScript).
+  const htmlIn=text=>{const t=String(text||'');const block=t.match(/```html[^\n]*\n([\s\S]*?)```/i);if(block)return block[1];const page=t.match(/(<!doctype html|<html[\s>])[\s\S]*?<\/html>/i);return page?page[0]:'';};
+  const version=el('select',undefined,'preview-version');version.setAttribute('aria-label','Versão mostrada na prévia');
+  const showPreview=()=>{const running=version.value==='atlas';live.hidden=!running;frame.hidden=running;
+    if(running){if(!live.getAttribute('src'))live.src='/';fit();return;}
+    const code=version.value===''?previewCode.value:htmlIn(outputs[Number(version.value)]);frame.srcdoc=code||'<div style="font-family:Arial;padding:24px;color:#666;text-align:center">Sua prévia aparecerá aqui.</div>';};
+  const listVersions=(names,prefer)=>{
+    const current=prefer!==undefined?String(prefer):version.value;
+    const found=names.map((name,i)=>[String(i),name]).filter(([v])=>htmlIn(outputs[v]));
+    version.replaceChildren(...[...(inside?[]:[['atlas','Atlas rodando']]),['','Colado por mim'],...found.map(([v,name])=>[v,'Versão do '+name])].map(([value,label])=>{const o=el('option',label);o.value=value;return o;}));
+    const fallback=!inside?'atlas':previewCode.value||!found.length?'':found[found.length-1][0];
+    version.value=[...version.options].some(o=>o.value===current&&(current!==''||previewCode.value))?current:fallback;
+    showPreview();
+  };
+  version.addEventListener('change',showPreview);
+  previewCode.addEventListener('input',()=>{version.value='';showPreview();persist();});
+  const expand=textButton('Ampliar',()=>{const big=preview.classList.toggle('expanded');expand.textContent=big?'Fechar prévia':'Ampliar';},'team-btn');
+  const controls=el('div',undefined,'preview-controls');controls.append(version,expand);
+  preview.append(previewCode,controls,screen);
   layout.append(center,preview);box.append(layout);
   const team=el('section',undefined,'agents-stage');
   team.append(el('h2','I.A. TRABALHANDO JUNTAS'),el('p','8 especialistas · clique em Copiar e abrir, envie na IA e cole a resposta aqui','muted small-text'));
@@ -912,7 +935,7 @@ function renderTeamDashboard() {
   },'team-btn');
   const reset=textButton('Nova rodada',()=>{
     if(!window.confirm('Apagar as respostas desta rodada? O pedido do coordenador continua.'))return;
-    outputs.length=0;views.forEach(v=>v.response.value='');persist();update();
+    outputs.length=0;views.forEach(v=>v.response.value='');persist();update();listVersions(roles.map(r=>r[0]));
   },'team-btn');
   const toolbar=el('div',undefined,'team-toolbar');toolbar.append(progress,copyAll,reset);
   job.addEventListener('input',update);
@@ -931,11 +954,11 @@ function renderTeamDashboard() {
     },'agent-copy agent-go'));
     card.append(textButton('Só copiar',()=>{update();copyText(order.value,'Ordem copiada para '+name);},'agent-copy'));
     card.append(el('label','Resultado','agent-label'),response);
-    response.addEventListener('input',()=>{outputs[i]=response.value;persist();update();});card.append(response);
+    response.addEventListener('input',()=>{outputs[i]=response.value;persist();update();listVersions(roles.map(r=>r[0]),htmlIn(response.value)&&!isOrder(i)?i:undefined);});card.append(response);
     views.push({card,order,status,response});
     cards.append(card);
   });
-  team.append(toolbar,cards);box.append(team);update();updatePreview();
+  team.append(toolbar,cards);box.append(team);update();listVersions(roles.map(r=>r[0]));
 }
 function accountsHubDialog() {
   const b=modal('Central de contas · acesso gratuito',true);
