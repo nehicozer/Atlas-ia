@@ -874,7 +874,7 @@ function renderTeamDashboard() {
   previewCode.addEventListener('input',updatePreview);preview.append(previewCode,frame);
   layout.append(center,preview);box.append(layout);
   const team=el('section',undefined,'agents-stage');
-  team.append(el('h2','I.A. TRABALHANDO JUNTAS'),el('p','8 especialistas · copie a ordem, abra a IA, cole a resposta e avance','muted small-text'));
+  team.append(el('h2','I.A. TRABALHANDO JUNTAS'),el('p','8 especialistas · clique em Copiar e abrir, envie na IA e cole a resposta aqui','muted small-text'));
   const roles=[
     ['Gemini','Coordenacao','https://gemini.google.com/','Crie ordens e criterios de aceite.'],
     ['ChatGPT','Planejamento','https://chatgpt.com/','Refine a estrategia e entregue passos concretos.'],
@@ -886,20 +886,56 @@ function renderTeamDashboard() {
     ['Canva','Design','https://www.canva.com/','Crie orientacoes visuais e de apresentacao.']
   ];
   const cards=el('div',undefined,'agents-row');
+  const views=[];
+  // Se a propria ordem for colada no lugar da resposta, ela nao conta como respondida.
+  const isOrder=i=>(outputs[i]||'').trimStart().startsWith('Voce e '+roles[i][0]+' (');
+  const answered=i=>!!(outputs[i]||'').trim()&&!isOrder(i);
+  const orderFor=i=>{const [name,role,,instruction]=roles[i];return 'Voce e '+name+' ('+role+'). '+instruction+'\nPEDIDO: '+(job.value.trim()||'[Preencha o coordenador]')+(i?'\nRESULTADO ANTERIOR:\n'+(answered(i-1)?outputs[i-1]:'[Cole a resposta da IA anterior]'):'');};
+  const progress=el('strong',undefined,'team-progress');progress.setAttribute('aria-live','polite');
+  const update=()=>{
+    const next=roles.findIndex((_,i)=>!answered(i));
+    const total=roles.filter((_,i)=>answered(i)).length;
+    progress.textContent=total+' de '+roles.length+' respondidas'+(next<0?' · equipe completa':' · próxima: '+roles[next][0]);
+    views.forEach(({card,order,status},i)=>{
+      order.value=orderFor(i);
+      status.textContent=isOrder(i)?'⚠ Você colou a ordem, não a resposta':answered(i)?'✓ Respondida':'Pendente';
+      status.className='agent-status'+(isOrder(i)?' warn':answered(i)?' done':'');
+      card.classList.toggle('next',i===next);
+    });
+  };
+  const copyText=async(text,message)=>{try{await navigator.clipboard.writeText(text);toast(message);return true;}catch{toast('O navegador não deixou copiar. Selecione o texto e use Ctrl+C.');return false;}};
+  const copyAll=textButton('Copiar todas as respostas',()=>{
+    const done=roles.map((r,i)=>answered(i)?'=== '+r[0]+' ('+r[1]+') ===\n'+outputs[i].trim():'').filter(Boolean);
+    if(!done.length){toast('Ainda não há respostas para copiar.');return;}
+    const missing=roles.filter((_,i)=>!answered(i)).map(r=>r[0]);
+    copyText('PEDIDO: '+(job.value.trim()||'[sem pedido]')+'\n\n'+done.join('\n\n')+(missing.length?'\n\nSEM RESPOSTA: '+missing.join(', '):'')+'\n\nCompare as respostas, aponte concordancias e diferencas e recomende o proximo passo.',done.length+' resposta(s) copiada(s).');
+  },'team-btn');
+  const reset=textButton('Nova rodada',()=>{
+    if(!window.confirm('Apagar as respostas desta rodada? O pedido do coordenador continua.'))return;
+    outputs.length=0;views.forEach(v=>v.response.value='');persist();update();
+  },'team-btn');
+  const toolbar=el('div',undefined,'team-toolbar');toolbar.append(progress,copyAll,reset);
+  job.addEventListener('input',update);
   roles.forEach(([name,role,url,instruction],i)=>{
     const card=el('article',undefined,'agent-card agent-color-'+i);
     card.append(el('span','IA '+(i+1),'agent-index'),el('h3',name),el('p',role,'agent-role'));
-    const link=el('a','Abrir ↗','agent-link');link.href=url;link.target='_blank';link.rel='noopener noreferrer';card.append(link);
+    const link=el('a','Só abrir ↗','agent-link');link.href=url;link.target='_blank';link.rel='noopener noreferrer';card.append(link);
+    const status=el('span','Pendente','agent-status');card.append(status);
     const order=el('textarea');order.readOnly=true;order.rows=4;order.setAttribute('aria-label','Ordem para '+name);
     const response=el('textarea');response.rows=4;response.value=outputs[i]||'';response.placeholder='Cole a resposta';response.setAttribute('aria-label','Resposta de '+name);
-    const refresh=()=>{order.value='Voce e '+name+' ('+role+'). '+instruction+'\nPEDIDO: '+(job.value.trim()||'[Preencha o coordenador]')+(i?'\nRESULTADO ANTERIOR:\n'+(outputs[i-1]||'[Cole a resposta da IA anterior]'):'');};refresh();
     card.append(el('label','Ordem','agent-label'),order);
-    card.append(textButton('Copiar ordem',async()=>{refresh();try{await navigator.clipboard.writeText(order.value);toast('Ordem copiada para '+name);}catch{order.select();toast('Selecione e copie manualmente.');}},'agent-copy'));
+    card.append(textButton('Copiar e abrir',()=>{
+      // Copia e abre no mesmo clique, antes de qualquer espera, para o navegador nao bloquear a aba.
+      update();const copying=copyText(order.value,'Ordem copiada. No '+name+', aperte Ctrl+V e Enter.');
+      window.open(url,'_blank','noopener,noreferrer');return copying;
+    },'agent-copy agent-go'));
+    card.append(textButton('Só copiar',()=>{update();copyText(order.value,'Ordem copiada para '+name);},'agent-copy'));
     card.append(el('label','Resultado','agent-label'),response);
-    response.addEventListener('input',()=>{outputs[i]=response.value;persist();});card.append(response);
+    response.addEventListener('input',()=>{outputs[i]=response.value;persist();update();});card.append(response);
+    views.push({card,order,status,response});
     cards.append(card);
   });
-  team.append(cards);box.append(team);updatePreview();
+  team.append(toolbar,cards);box.append(team);update();updatePreview();
 }
 function accountsHubDialog() {
   const b=modal('Central de contas · acesso gratuito',true);
