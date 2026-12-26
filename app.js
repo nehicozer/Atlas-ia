@@ -867,7 +867,7 @@ function renderTeamDashboard() {
   const job=el('textarea');job.className='command-input';job.rows=3;job.placeholder='Peca ao coordenador: qual trabalho vamos realizar?';job.value=data.job||'';job.addEventListener('input',persist);
   center.append(job,el('p','A ordem de cada IA e preparada aqui. A execucao gratuita usa copiar e colar nos sites oficiais.','muted small-text'));
   const preview=el('section',undefined,'live-preview');
-  preview.append(el('h3','PREVIA DO APLICATIVO'),el('p','Veja o Atlas rodando ou o HTML que uma IA mandou. No código das IAs, botões e scripts não funcionam.','muted small-text'));
+  preview.append(el('h3','PREVIA DO APLICATIVO'),el('p','Veja o Atlas, seus projetos ou o HTML de uma IA. Clique em Rodar para os botões funcionarem.','muted small-text'));
   const previewCode=el('textarea');previewCode.rows=3;previewCode.placeholder='Cole aqui um documento HTML completo para visualizar';previewCode.value=data.preview||'';
   const frame=el('iframe');frame.className='preview-frame';frame.setAttribute('sandbox','');frame.title='Previa estatica do HTML';
   // Janela do proprio Atlas, separada da previa do codigo das IAs (que continua sem executar scripts).
@@ -879,21 +879,44 @@ function renderTeamDashboard() {
   // A previa mostra o HTML colado a mao ou o que veio dentro da resposta de uma IA (sem executar JavaScript).
   const htmlIn=text=>{const t=String(text||'');const block=t.match(/```html[^\n]*\n([\s\S]*?)```/i);if(block)return block[1];const page=t.match(/(<!doctype html|<html[\s>])[\s\S]*?<\/html>/i);return page?page[0]:'';};
   const version=el('select',undefined,'preview-version');version.setAttribute('aria-label','Versão mostrada na prévia');
-  const showPreview=()=>{const running=version.value==='atlas';live.hidden=!running;frame.hidden=running;
-    if(running){if(!live.getAttribute('src'))live.src='/';fit();return;}
-    const code=version.value===''?previewCode.value:htmlIn(outputs[Number(version.value)]);frame.srcdoc=code||'<div style="font-family:Arial;padding:24px;color:#666;text-align:center">Sua prévia aparecerá aqui.</div>';};
+  const files=currentProject()?.files||[];
+  const pages=files.filter(f=>/\.html?$/i.test(f.name));
+  // Junta no HTML os arquivos .css e .js salvos no mesmo projeto.
+  const projectPage=async id=>{
+    const read=async f=>{const r=await fetch('/api/file/'+f.id);if(!r.ok)throw new Error();return r.text();};
+    const page=pages.find(f=>f.id===id);let html=await read(page);
+    for(const f of files){
+      const name=f.name.replace(/[.*+?^${}()|[\]\\]/g,'\\$&');
+      if(/\.css$/i.test(f.name)){const css=await read(f);html=html.replace(new RegExp('<link[^>]*href=["\'](?:\\./)?'+name+'["\'][^>]*>','gi'),()=>'<style>'+css+'</style>');}
+      if(/\.m?js$/i.test(f.name)){const js=await read(f);html=html.replace(new RegExp('<script[^>]*src=["\'](?:\\./)?'+name+'["\'][^>]*>\\s*</script>','gi'),()=>'<script>addEventListener("DOMContentLoaded",()=>{'+js.replace(/<\/script/gi,'<\\/script')+'\n});</script>');}
+    }
+    return html;
+  };
+  // Sem "Rodar" o codigo so aparece. Rodando, fica isolado: sem allow-same-origin nao le os dados do Atlas.
+  let playing=false,turn=0;
+  const run=textButton('▶ Rodar',()=>{playing=!playing;showPreview();},'team-btn');
+  const showPreview=async()=>{
+    const mine=++turn,value=version.value,atlas=value==='atlas';
+    live.hidden=!atlas;frame.hidden=atlas;run.hidden=atlas;run.textContent=playing?'■ Parar':'▶ Rodar';
+    if(atlas){if(!live.getAttribute('src'))live.src='/';fit();return;}
+    let code='';
+    try{code=value===''?previewCode.value:value.startsWith('file:')?await projectPage(value.slice(5)):htmlIn(outputs[Number(value)]);}catch{toast('Não consegui abrir o arquivo do projeto.');}
+    if(mine!==turn)return;
+    frame.setAttribute('sandbox',playing?'allow-scripts allow-forms allow-modals':'');
+    frame.srcdoc=code||'<div style="font-family:Arial;padding:24px;color:#666;text-align:center">Sua prévia aparecerá aqui.</div>';
+  };
   const listVersions=(names,prefer)=>{
     const current=prefer!==undefined?String(prefer):version.value;
     const found=names.map((name,i)=>[String(i),name]).filter(([v])=>htmlIn(outputs[v]));
-    version.replaceChildren(...[...(inside?[]:[['atlas','Atlas rodando']]),['','Colado por mim'],...found.map(([v,name])=>[v,'Versão do '+name])].map(([value,label])=>{const o=el('option',label);o.value=value;return o;}));
+    version.replaceChildren(...[...(inside?[]:[['atlas','Atlas rodando']]),['','Colado por mim'],...pages.map(f=>['file:'+f.id,'Projeto: '+f.name]),...found.map(([v,name])=>[v,'Versão do '+name])].map(([value,label])=>{const o=el('option',label);o.value=value;return o;}));
     const fallback=!inside?'atlas':previewCode.value||!found.length?'':found[found.length-1][0];
     version.value=[...version.options].some(o=>o.value===current&&(current!==''||previewCode.value))?current:fallback;
-    showPreview();
+    playing=false;showPreview();
   };
-  version.addEventListener('change',showPreview);
-  previewCode.addEventListener('input',()=>{version.value='';showPreview();persist();});
+  version.addEventListener('change',()=>{playing=false;showPreview();});
+  previewCode.addEventListener('input',()=>{version.value='';playing=false;showPreview();persist();});
   const expand=textButton('Ampliar',()=>{const big=preview.classList.toggle('expanded');expand.textContent=big?'Fechar prévia':'Ampliar';},'team-btn');
-  const controls=el('div',undefined,'preview-controls');controls.append(version,expand);
+  const controls=el('div',undefined,'preview-controls');controls.append(version,run,expand);
   preview.append(previewCode,controls,screen);
   layout.append(center,preview);box.append(layout);
   const team=el('section',undefined,'agents-stage');
