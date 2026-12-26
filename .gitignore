@@ -1,0 +1,11 @@
+# Dados pessoais do app: conversas, notas e arquivos anexados
+dados/
+
+# Chaves e variaveis de ambiente
+.env
+.env.*
+
+# Dependencias, logs e pacotes
+node_modules/
+*.log
+*.zip

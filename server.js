@@ -558,6 +558,8 @@ export function createApp(dataDir = path.join(root, 'dados')) {
 
   const server = http.createServer(async (req, res) => {
     const json = (code, value) => { res.writeHead(code, { 'Content-Type': 'application/json; charset=utf-8' }); res.end(JSON.stringify(value)); };
+    // Aceita apenas pedidos feitos ao endereco local: impede que um site externo alcance o Atlas via DNS rebinding.
+    if (!/^(127\.0\.0\.1|localhost)(:\d+)?$/i.test(req.headers.host || '')) return json(403, { error: 'Acesso permitido apenas pelo endereço local.' });
     try {
       const url = new URL(req.url, 'http://localhost');
       if (req.method === 'GET' && url.pathname === '/api/recommend') { try { return json(200, recommend(url.searchParams.get('task'))); } catch(e) { return json(400,{error:e.message}); } }

@@ -1,15 +1,16 @@
 $ErrorActionPreference = 'Stop'
 $folder = Split-Path -Parent $MyInvocation.MyCommand.Path
 $downloads = Join-Path $env:USERPROFILE 'Downloads'
-$zip = Get-ChildItem -LiteralPath $downloads -Filter 'Atlas-IA-MVP*.zip' -File -ErrorAction SilentlyContinue | Sort-Object LastWriteTime -Descending | Select-Object -First 1
-if (-not $zip) { Write-Host 'Nenhum Atlas-IA-MVP*.zip encontrado em Downloads.'; exit 1 }
+$zip = Get-ChildItem -LiteralPath $downloads -Filter '*.zip' -File -ErrorAction SilentlyContinue | Where-Object { $_.Name -match '^Atlas-IA-(MVP|main).*\.zip$' } | Sort-Object LastWriteTime -Descending | Select-Object -First 1
+if (-not $zip) { Write-Host 'Nenhum ZIP do Atlas (Atlas-IA-MVP ou Atlas-ia-main) encontrado em Downloads.'; exit 1 }
 $temp = Join-Path $env:TEMP ('atlas-update-' + [guid]::NewGuid().ToString('N'))
 try {
   New-Item -ItemType Directory -Path $temp | Out-Null
   Expand-Archive -LiteralPath $zip.FullName -DestinationPath $temp -Force
-  $src = Join-Path $temp 'atlas'
-  if (-not (Test-Path (Join-Path $src 'package.json'))) { throw 'Pacote invalido: pasta atlas nao encontrada.' }
-  $files = @('package.json','server.js','app.js','index.html','style.css','router.js','test.js','Abrir-Atlas.bat','Atualizar-Atlas.ps1','Atualizar-Atlas.bat','LEIA-ME.txt','PLANO-DO-PROJETO.md')
+  # 'atlas' = pacote MVP; 'Atlas-ia-main' = botao Download ZIP do GitHub
+  $src = @('atlas','Atlas-ia-main') | ForEach-Object { Join-Path $temp $_ } | Where-Object { Test-Path (Join-Path $_ 'package.json') } | Select-Object -First 1
+  if (-not $src) { throw 'Pacote invalido: pasta do Atlas nao encontrada.' }
+  $files = @('package.json','server.js','app.js','index.html','style.css','router.js','test.js','Abrir-Atlas.bat','Atualizar-Atlas.ps1','Atualizar-Atlas.bat','LEIA-ME.txt','PLANO-DO-PROJETO.md','README.md','.gitignore')
   foreach ($name in $files) {
     $from = Join-Path $src $name
     if (Test-Path -LiteralPath $from) { Copy-Item -LiteralPath $from -Destination (Join-Path $folder $name) -Force }

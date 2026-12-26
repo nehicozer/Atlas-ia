@@ -1,3 +1,4 @@
+import http from 'node:http';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -227,4 +228,22 @@ test('interface contem os paineis necessarios da equipe', () => {
   const js=fs.readFileSync(new URL('./app.js',import.meta.url),'utf8');
   for(const id of ['tabTeam','teamView','teamDashboard']) assert.ok(html.includes('id="'+id+'"'),id);
   assert.match(js,/function renderTeamDashboard\(\)/);
+});
+
+test('recusa pedidos com Host externo', async () => {
+  const dir=fs.mkdtempSync(path.join(os.tmpdir(),'atlas-test-'));
+  const server=createApp(dir);
+  await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
+  const { port }=server.address();
+  const status=host=>new Promise((resolve,reject)=>{
+    http.get({host:'127.0.0.1',port,path:'/api/state',headers:{Host:host}},r=>{r.resume();resolve(r.statusCode);}).on('error',reject);
+  });
+  try {
+    assert.equal(await status('127.0.0.1:'+port),200);
+    assert.equal(await status('localhost:'+port),200);
+    assert.equal(await status('site-externo.example:'+port),403);
+  } finally {
+    await new Promise(resolve=>server.close(resolve));
+    fs.rmSync(dir,{recursive:true,force:true});
+  }
 });
