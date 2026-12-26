@@ -247,3 +247,29 @@ test('recusa pedidos com Host externo', async () => {
     fs.rmSync(dir,{recursive:true,force:true});
   }
 });
+
+test('obra: publica versões da página e desfaz', async () => {
+  const dir=fs.mkdtempSync(path.join(os.tmpdir(),'atlas-test-'));
+  const server=createApp(dir);
+  await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
+  const url='http://127.0.0.1:'+server.address().port;
+  const post=async body=>{const r=await fetch(url+'/api/action',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});return {status:r.status,body:await r.json()};};
+  try {
+    const id=(await post({type:'project.create',name:'Obra'})).body.projects[0].id;
+    const read=async s=>(await fetch(url+'/api/file/'+s.projects[0].files[0].id)).text();
+    let s=(await post({type:'project.publish',projectId:id,content:'<html>1</html>'})).body;
+    s=(await post({type:'project.publish',projectId:id,content:'<html>2</html>'})).body;
+    assert.equal(s.projects[0].files.length,1);
+    assert.equal(await read(s),'<html>2</html>');
+    assert.equal((await post({type:'project.publish',projectId:id,content:'<div>trecho</div>'})).status,400);
+    s=(await post({type:'project.undo',projectId:id})).body;
+    assert.equal(await read(s),'<html>1</html>');
+    s=(await post({type:'project.undo',projectId:id})).body;
+    assert.equal(s.projects[0].files.length,0);
+    await post({type:'project.delete',id});
+    assert.equal(fs.readdirSync(path.join(dir,'arquivos')).length,0);
+  } finally {
+    await new Promise(resolve=>server.close(resolve));
+    fs.rmSync(dir,{recursive:true,force:true});
+  }
+});

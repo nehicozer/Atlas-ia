@@ -855,9 +855,11 @@ function connectionsDialog(providerId, message, section) {
     b.append(dialogButtons(textButton('Fechar',closeDialog,'quiet-btn'),go));
     task.focus();
   }
+const safely=fn=>run(fn); // dentro da prévia, "run" é o botão Rodar
+let cameraPlaying=null; // projeto que está rodando na prévia
 function renderTeamDashboard() {
   const box=$('teamDashboard');if(!box)return;box.replaceChildren();
-  const key='atlas-stage-room-'+(projectId||'geral');
+  const obra=projectId,key='atlas-stage-room-'+(obra||'geral');
   let data={};try{data=JSON.parse(localStorage.getItem(key)||'{}');}catch{}
   const outputs=Array.isArray(data.outputs)?data.outputs.slice(0,8):[];
   const persist=()=>{try{localStorage.setItem(key,JSON.stringify({job:job.value,outputs,preview:previewCode.value}));}catch{toast('Armazenamento local indisponivel.');}};
@@ -866,62 +868,138 @@ function renderTeamDashboard() {
   center.append(el('div','COORDENADOR','command-title'),el('small','Central de ordens · etapa 3/6: app funcional','command-subtitle'));
   const job=el('textarea');job.className='command-input';job.rows=3;job.placeholder='Peca ao coordenador: qual trabalho vamos realizar?';job.value=data.job||'';job.addEventListener('input',persist);
   center.append(job,el('p','A ordem de cada IA e preparada aqui. A execucao gratuita usa copiar e colar nos sites oficiais.','muted small-text'));
+
+  // ----- Câmera da obra -----
   const preview=el('section',undefined,'live-preview');
-  preview.append(el('h3','PREVIA DO APLICATIVO'),el('p','Veja o Atlas, seus projetos ou o HTML de uma IA. Clique em Rodar para os botões funcionarem.','muted small-text'));
-  const previewCode=el('textarea');previewCode.rows=3;previewCode.placeholder='Cole aqui um documento HTML completo para visualizar';previewCode.value=data.preview||'';
-  const frame=el('iframe');frame.className='preview-frame';frame.setAttribute('sandbox','');frame.title='Previa estatica do HTML';
-  // Janela do proprio Atlas, separada da previa do codigo das IAs (que continua sem executar scripts).
+  const option=(value,label)=>{const o=el('option',label);o.value=value;return o;};
+  const files=()=>currentProject()?.files||[];
+  const pages=()=>files().filter(f=>/\.html?$/i.test(f.name));
+  const projectSelect=el('select',undefined,'preview-select');projectSelect.setAttribute('aria-label','Projeto em obra');
+  projectSelect.append(option('','Nenhum projeto'),...state.projects.map(p=>option(p.id,p.name)));projectSelect.value=obra||'';
+  projectSelect.addEventListener('change',()=>selectProject(projectSelect.value||null));
+  const projectBar=el('div',undefined,'preview-controls');
+  projectBar.append(el('span','Obra:','preview-label'),projectSelect,textButton('+ Novo',()=>projectDialog(),'team-btn'));
+  const previewCode=el('textarea');previewCode.rows=4;previewCode.placeholder='Cole aqui um documento HTML completo';previewCode.value=data.preview||'';
+  const manual=el('details',undefined,'preview-manual');manual.append(el('summary','Colar código à mão'),previewCode);
+  const version=el('select',undefined,'preview-select preview-version');version.setAttribute('aria-label','O que aparece na tela');
+  const sizes={'1920x1080':'Computador 1920×1080','1366x768':'Notebook 1366×768','768x1024':'Tablet 768×1024','390x844':'Celular 390×844'};
+  const resolution=el('select',undefined,'preview-select preview-size');resolution.setAttribute('aria-label','Resolução');
+  resolution.append(...Object.entries(sizes).map(([v,l])=>option(v,l)));
+  let saved='';try{saved=localStorage.getItem('atlas-preview-size')||'';}catch{}
+  resolution.value=sizes[saved]?saved:'1366x768';
+
+  const frame=el('iframe');frame.className='preview-frame';frame.setAttribute('sandbox','');frame.title='Previa do projeto';
+  // Janela do proprio Atlas, separada da previa do codigo das IAs.
   const inside=window.self!==window.top; // evita um Atlas dentro do outro sem fim
   const live=el('iframe');live.className='preview-live';live.title='Atlas rodando';
   const screen=el('div',undefined,'preview-screen');screen.append(live,frame);
-  const fit=()=>{const w=screen.clientWidth,h=screen.clientHeight;if(!w||!h)return;const base=Math.max(1200,w),k=w/base;live.style.width=base+'px';live.style.height=h/k+'px';live.style.transform='scale('+k+')';};
+  const fit=()=>{
+    const [w,h]=resolution.value.split('x').map(Number),cw=screen.clientWidth,ch=screen.clientHeight;if(!cw||!ch)return;
+    const k=Math.min(cw/w,ch/h);
+    for(const f of [live,frame]){f.style.width=w+'px';f.style.height=h+'px';f.style.left=(cw-w*k)/2+'px';f.style.top=(ch-h*k)/2+'px';f.style.transform='scale('+k+')';}
+  };
   new ResizeObserver(fit).observe(screen);
-  // A previa mostra o HTML colado a mao ou o que veio dentro da resposta de uma IA (sem executar JavaScript).
-  const htmlIn=text=>{const t=String(text||'');const block=t.match(/```html[^\n]*\n([\s\S]*?)```/i);if(block)return block[1];const page=t.match(/(<!doctype html|<html[\s>])[\s\S]*?<\/html>/i);return page?page[0]:'';};
-  const version=el('select',undefined,'preview-version');version.setAttribute('aria-label','Versão mostrada na prévia');
-  const files=currentProject()?.files||[];
-  const pages=files.filter(f=>/\.html?$/i.test(f.name));
+  resolution.addEventListener('change',()=>{try{localStorage.setItem('atlas-preview-size',resolution.value);}catch{}fit();});
+
+  // Prefere o bloco que traz a pagina completa; trechos so servem para olhar.
+  const htmlIn=text=>{const t=String(text||'');const blocks=[...t.matchAll(/```html[^\n]*\n([\s\S]*?)```/gi)].map(m=>m[1]);const full=blocks.filter(b=>/<\/html>/i.test(b)).pop();if(full)return full;const page=t.match(/(<!doctype html|<html[\s>])[\s\S]*<\/html>/i);return page?page[0]:blocks.pop()||'';};
   // Junta no HTML os arquivos .css e .js salvos no mesmo projeto.
-  const projectPage=async id=>{
+  const projectPage=async name=>{
     const read=async f=>{const r=await fetch('/api/file/'+f.id);if(!r.ok)throw new Error();return r.text();};
-    const page=pages.find(f=>f.id===id);let html=await read(page);
-    for(const f of files){
-      const name=f.name.replace(/[.*+?^${}()|[\]\\]/g,'\\$&');
-      if(/\.css$/i.test(f.name)){const css=await read(f);html=html.replace(new RegExp('<link[^>]*href=["\'](?:\\./)?'+name+'["\'][^>]*>','gi'),()=>'<style>'+css+'</style>');}
-      if(/\.m?js$/i.test(f.name)){const js=await read(f);html=html.replace(new RegExp('<script[^>]*src=["\'](?:\\./)?'+name+'["\'][^>]*>\\s*</script>','gi'),()=>'<script>addEventListener("DOMContentLoaded",()=>{'+js.replace(/<\/script/gi,'<\\/script')+'\n});</script>');}
+    const page=pages().find(f=>f.name===name);if(!page)return '';
+    let html=await read(page);
+    for(const f of files()){
+      const safe=f.name.replace(/[.*+?^${}()|[\]\\]/g,'\\$&');
+      if(/\.css$/i.test(f.name)){const re=new RegExp('<link[^>]*href=["\'](?:\\./)?'+safe+'["\'][^>]*>','gi');if(re.test(html)){const css=await read(f);html=html.replace(re,()=>'<style>'+css+'</style>');}}
+      if(/\.m?js$/i.test(f.name)){const re=new RegExp('<script[^>]*src=["\'](?:\\./)?'+safe+'["\'][^>]*>\\s*</script>','gi');if(re.test(html)){const js=await read(f);html=html.replace(re,()=>'<script>addEventListener("DOMContentLoaded",()=>{'+js.replace(/<\/script/gi,'<\\/script')+'\n});</script>');}}
     }
     return html;
   };
+  // Rodando isolado nao existe localStorage; esta memoria temporaria evita que o projeto quebre.
+  const withMemory=code=>{
+    const shim='<script>for(const n of ["localStorage","sessionStorage"]){const m=new Map();Object.defineProperty(window,n,{value:{getItem:k=>m.has(k)?m.get(k):null,setItem:(k,v)=>m.set(k,String(v)),removeItem:k=>m.delete(k),clear:()=>m.clear()}});}</script>';
+    const at=code.match(/<head[^>]*>/i)||code.match(/<!doctype[^>]*>/i);
+    return at?code.slice(0,at.index+at[0].length)+shim+code.slice(at.index+at[0].length):shim+code;
+  };
   // Sem "Rodar" o codigo so aparece. Rodando, fica isolado: sem allow-same-origin nao le os dados do Atlas.
-  let playing=false,turn=0;
-  const run=textButton('▶ Rodar',()=>{playing=!playing;showPreview();},'team-btn');
+  const where=obra||'geral';
+  let playing=cameraPlaying===where,turn=0;
+  const setPlaying=v=>{playing=v;cameraPlaying=v?where:null;};
+  const play=textButton('▶ Rodar',()=>{setPlaying(!playing);showPreview();},'team-btn');
   const showPreview=async()=>{
     const mine=++turn,value=version.value,atlas=value==='atlas';
-    live.hidden=!atlas;frame.hidden=atlas;run.hidden=atlas;run.textContent=playing?'■ Parar':'▶ Rodar';
+    live.hidden=!atlas;frame.hidden=atlas;play.hidden=atlas;play.textContent=playing?'■ Parar':'▶ Rodar';
     if(atlas){if(!live.getAttribute('src'))live.src='/';fit();return;}
     let code='';
     try{code=value===''?previewCode.value:value.startsWith('file:')?await projectPage(value.slice(5)):htmlIn(outputs[Number(value)]);}catch{toast('Não consegui abrir o arquivo do projeto.');}
     if(mine!==turn)return;
     frame.setAttribute('sandbox',playing?'allow-scripts allow-forms allow-modals':'');
-    frame.srcdoc=code||'<div style="font-family:Arial;padding:24px;color:#666;text-align:center">Sua prévia aparecerá aqui.</div>';
+    const empty=obra&&value.startsWith('file:')?'Obra vazia. Cole a resposta de uma IA com a página completa.':'Sua prévia aparecerá aqui.';
+    frame.srcdoc=code?(playing?withMemory(code):code):'<div style="font-family:Arial;padding:48px;color:#666;text-align:center;font-size:28px">'+empty+'</div>';
+    fit();
   };
-  const listVersions=(names,prefer)=>{
+  const listVersions=prefer=>{
     const current=prefer!==undefined?String(prefer):version.value;
-    const found=names.map((name,i)=>[String(i),name]).filter(([v])=>htmlIn(outputs[v]));
-    version.replaceChildren(...[...(inside?[]:[['atlas','Atlas rodando']]),['','Colado por mim'],...pages.map(f=>['file:'+f.id,'Projeto: '+f.name]),...found.map(([v,name])=>[v,'Versão do '+name])].map(([value,label])=>{const o=el('option',label);o.value=value;return o;}));
-    const fallback=!inside?'atlas':previewCode.value||!found.length?'':found[found.length-1][0];
-    version.value=[...version.options].some(o=>o.value===current&&(current!==''||previewCode.value))?current:fallback;
-    playing=false;showPreview();
+    const names=pages().map(f=>f.name);
+    if(obra&&!names.includes('index.html'))names.unshift('index.html');
+    const items=[...new Set(names)].map(n=>['file:'+n,'Projeto: '+n]);
+    if(!inside)items.push(['atlas','Atlas rodando']);
+    items.push(['','Colado por mim']);
+    if(typeof roles!=='undefined')roles.forEach((r,i)=>{if(htmlIn(outputs[i]))items.push([String(i),'Versão do '+r[0]]);});
+    version.replaceChildren(...items.map(([v,l])=>option(v,l)));
+    const fallback=obra?'file:index.html':inside?'':'atlas';
+    version.value=items.some(([v])=>v===current)&&(prefer!==undefined||version.dataset.ready)?current:fallback;
+    version.dataset.ready='1';
+    showPreview();
   };
-  version.addEventListener('change',()=>{playing=false;showPreview();});
-  previewCode.addEventListener('input',()=>{version.value='';playing=false;showPreview();persist();});
-  const expand=textButton('Ampliar',()=>{const big=preview.classList.toggle('expanded');expand.textContent=big?'Fechar prévia':'Ampliar';},'team-btn');
-  const controls=el('div',undefined,'preview-controls');controls.append(version,run,expand);
-  preview.append(previewCode,controls,screen);
+  version.addEventListener('change',()=>{setPlaying(false);showPreview();});
+
+  // Aplica no projeto a pagina completa que a IA mandou, guardando a versao anterior.
+  let projectCode='',queue=Promise.resolve();
+  const cameraStatus=el('span','','camera-status');cameraStatus.setAttribute('aria-live','polite');
+  const undo=textButton('↩ Desfazer',()=>change('project.undo',{},'Voltou para a versão anterior'),'team-btn');
+  const refreshProject=async()=>{
+    undo.disabled=!currentProject()?.history?.length;
+    try{projectCode=obra?await projectPage('index.html'):'';}catch{projectCode='';}
+    update();
+  };
+  const change=(type,extra,message)=>queue=queue.then(()=>safely(async()=>{
+    await act(type,{projectId:obra,...extra});
+    cameraStatus.textContent='● '+message+' · '+new Date().toLocaleTimeString('pt-BR');
+    renderInspector();await refreshProject();listVersions('file:index.html');
+  }));
+  const publish=(text,author)=>{
+    if(!obra)return false;
+    const code=htmlIn(text);
+    if(!/<\/html>/i.test(code)){
+      if(code||/```(css|js|javascript)/i.test(text))cameraStatus.textContent='⚠ '+author+' mandou só um trecho: nada mudou. Peça a página completa.';
+      return false;
+    }
+    change('project.publish',{content:code},'Obra atualizada por '+author);return true;
+  };
+  const timers={};
+  const later=(id,fn)=>{clearTimeout(timers[id]);timers[id]=setTimeout(fn,500);};
+  previewCode.addEventListener('input',()=>{
+    persist();
+    if(obra){later('manual',()=>publish(previewCode.value,'você'));return;}
+    version.value='';setPlaying(false);showPreview();
+  });
+
+  const fullscreen=textButton('⛶ Tela cheia',async()=>{
+    if(document.fullscreenElement){await document.exitFullscreen();return;}
+    if(preview.classList.contains('expanded')){preview.classList.remove('expanded');fullscreen.textContent='⛶ Tela cheia';return;}
+    try{await preview.requestFullscreen();}catch{preview.classList.add('expanded');fullscreen.textContent='Sair da tela cheia';}
+  },'team-btn');
+  preview.addEventListener('fullscreenchange',()=>{fullscreen.textContent=document.fullscreenElement?'Sair da tela cheia':'⛶ Tela cheia';});
+  const controls=el('div',undefined,'preview-controls');controls.append(version,resolution);
+  const actions=el('div',undefined,'preview-controls');actions.append(play,undo,fullscreen,cameraStatus);
+  preview.append(el('h3','CÂMERA DA OBRA'),el('p','Escolha o projeto, cole a resposta da IA e veja a mudança aqui.','muted small-text'),projectBar,controls,screen,actions,manual);
   layout.append(center,preview);box.append(layout);
+
+  // ----- Equipe -----
   const team=el('section',undefined,'agents-stage');
   team.append(el('h2','I.A. TRABALHANDO JUNTAS'),el('p','8 especialistas · clique em Copiar e abrir, envie na IA e cole a resposta aqui','muted small-text'));
-  const roles=[
+  var roles=[
     ['Gemini','Coordenacao','https://gemini.google.com/','Crie ordens e criterios de aceite.'],
     ['ChatGPT','Planejamento','https://chatgpt.com/','Refine a estrategia e entregue passos concretos.'],
     ['Claude','Revisao','https://claude.ai/','Identifique erros e proponha correcoes.'],
@@ -936,7 +1014,20 @@ function renderTeamDashboard() {
   // Se a propria ordem for colada no lugar da resposta, ela nao conta como respondida.
   const isOrder=i=>(outputs[i]||'').trimStart().startsWith('Voce e '+roles[i][0]+' (');
   const answered=i=>!!(outputs[i]||'').trim()&&!isOrder(i);
-  const orderFor=i=>{const [name,role,,instruction]=roles[i];return 'Voce e '+name+' ('+role+'). '+instruction+'\nPEDIDO: '+(job.value.trim()||'[Preencha o coordenador]')+(i?'\nRESULTADO ANTERIOR:\n'+(answered(i-1)?outputs[i-1]:'[Cole a resposta da IA anterior]'):'');};
+  const orderFor=i=>{
+    const [name,role,,instruction]=roles[i];
+    let text='Voce e '+name+' ('+role+'). '+instruction+'\nPEDIDO: '+(job.value.trim()||'[Preencha o coordenador]');
+    if(obra){
+      text+='\nPROJETO: '+(currentProject()?.name||'')+'\nREGRA: se mudar o app, devolva a pagina COMPLETA em um unico arquivo HTML (CSS e JavaScript dentro), num bloco ```html, de <!DOCTYPE html> ate </html>. Nunca mande so trechos.';
+      text+=projectCode?'\nCODIGO ATUAL DO PROJETO:\n```html\n'+projectCode+'\n```':'\nO projeto ainda esta vazio.';
+    }
+    if(i){
+      let previous=answered(i-1)?outputs[i-1]:'[Cole a resposta da IA anterior]';
+      if(obra)previous=previous.replace(/```html[\s\S]*?```|(<!doctype html|<html[\s>])[\s\S]*<\/html>/gi,'[codigo desta resposta omitido]');
+      text+='\nRESULTADO ANTERIOR:\n'+previous;
+    }
+    return text;
+  };
   const progress=el('strong',undefined,'team-progress');progress.setAttribute('aria-live','polite');
   const update=()=>{
     const next=roles.findIndex((_,i)=>!answered(i));
@@ -958,11 +1049,11 @@ function renderTeamDashboard() {
   },'team-btn');
   const reset=textButton('Nova rodada',()=>{
     if(!window.confirm('Apagar as respostas desta rodada? O pedido do coordenador continua.'))return;
-    outputs.length=0;views.forEach(v=>v.response.value='');persist();update();listVersions(roles.map(r=>r[0]));
+    outputs.length=0;views.forEach(v=>v.response.value='');persist();update();listVersions();
   },'team-btn');
   const toolbar=el('div',undefined,'team-toolbar');toolbar.append(progress,copyAll,reset);
   job.addEventListener('input',update);
-  roles.forEach(([name,role,url,instruction],i)=>{
+  roles.forEach(([name,role,url],i)=>{
     const card=el('article',undefined,'agent-card agent-color-'+i);
     card.append(el('span','IA '+(i+1),'agent-index'),el('h3',name),el('p',role,'agent-role'));
     const link=el('a','Só abrir ↗','agent-link');link.href=url;link.target='_blank';link.rel='noopener noreferrer';card.append(link);
@@ -977,11 +1068,16 @@ function renderTeamDashboard() {
     },'agent-copy agent-go'));
     card.append(textButton('Só copiar',()=>{update();copyText(order.value,'Ordem copiada para '+name);},'agent-copy'));
     card.append(el('label','Resultado','agent-label'),response);
-    response.addEventListener('input',()=>{outputs[i]=response.value;persist();update();listVersions(roles.map(r=>r[0]),htmlIn(response.value)&&!isOrder(i)?i:undefined);});card.append(response);
+    response.addEventListener('input',()=>{
+      outputs[i]=response.value;persist();update();
+      if(isOrder(i))return;
+      if(obra)later(i,()=>{if(!publish(response.value,name))listVersions();});
+      else{const has=htmlIn(response.value);if(has)setPlaying(false);listVersions(has?i:undefined);}
+    });
     views.push({card,order,status,response});
     cards.append(card);
   });
-  team.append(toolbar,cards);box.append(team);update();listVersions(roles.map(r=>r[0]));
+  team.append(toolbar,cards);box.append(team);update();listVersions();refreshProject();
 }
 function accountsHubDialog() {
   const b=modal('Central de contas · acesso gratuito',true);

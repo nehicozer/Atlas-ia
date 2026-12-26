@@ -299,7 +299,7 @@ export function createApp(dataDir = path.join(root, 'dados')) {
         if (db.chats.some(c => c.projectId === p.id && busy.has(c.id))) fail('Aguarde a resposta em andamento.');
         db.projects = db.projects.filter(x => x.id !== p.id);
         db.chats = db.chats.filter(c => c.projectId !== p.id);
-        for (const f of p.files) fs.rmSync(path.join(filesDir, f.id), { force: true });
+        for (const f of [...p.files, ...(p.history || []).filter(Boolean)]) fs.rmSync(path.join(filesDir, f.id), { force: true });
         db.media = db.media.filter(f => !p.files.some(x => x.id === f.id));
         save(); break;
       }
@@ -329,6 +329,31 @@ export function createApp(dataDir = path.join(root, 'dados')) {
         p.files = p.files.filter(f => f.id !== a.id);
         db.media = db.media.filter(f => f.id !== a.id);
         fs.rmSync(path.join(filesDir, a.id), { force: true }); save(); break;
+      }
+      case 'project.publish': {
+        // Nova versao da pagina do projeto; a anterior fica guardada para "Desfazer".
+        const p = project(a.projectId), content = String(a.content || '');
+        if (!/<\/html>/i.test(content)) fail('A página está incompleta.');
+        const size = Buffer.byteLength(content);
+        if (size > 2 * 1024 * 1024) fail('Página acima de 2 MB.');
+        const at = p.files.findIndex(f => f.name.toLowerCase() === 'index.html');
+        const old = at < 0 ? null : p.files[at];
+        if (old && fs.readFileSync(path.join(filesDir, old.id), 'utf8') === content) break;
+        const f = { id: randomUUID(), name: 'index.html', size };
+        fs.writeFileSync(path.join(filesDir, f.id), content);
+        if (old) p.files[at] = f; else p.files.push(f);
+        p.history = [...(p.history || []), old];
+        for (const gone of p.history.splice(0, Math.max(0, p.history.length - 20))) if (gone) fs.rmSync(path.join(filesDir, gone.id), { force: true });
+        save(); break;
+      }
+      case 'project.undo': {
+        const p = project(a.projectId);
+        if (!p.history?.length) fail('Não há versão anterior.');
+        const old = p.history.pop();
+        const at = p.files.findIndex(f => f.name.toLowerCase() === 'index.html');
+        if (at >= 0) fs.rmSync(path.join(filesDir, p.files.splice(at, 1)[0].id), { force: true });
+        if (old) p.files.push(old);
+        save(); break;
       }
       case 'artifact.save': {
         const p = project(a.projectId), c = chat(a.chatId);

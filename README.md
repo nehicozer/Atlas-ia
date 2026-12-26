@@ -16,7 +16,7 @@ Roda localmente no seu computador, sem dependências externas além do Node.js.
 | Recurso | Como funciona | Precisa de chave de API? |
 | --- | --- | --- |
 | **Equipe (8 IAs)** | **Copiar e abrir**, colar na IA e trazer a resposta; há contador e **Copiar todas as respostas** | Não |
-| **Prévia** | Mostra o Atlas, o HTML das IAs ou do projeto; **▶ Rodar** executa de forma isolada | Não |
+| **Câmera da obra** | Escolha o projeto, cole a resposta da IA e a página muda na hora, com **Desfazer**, resoluções e tela cheia | Não |
 | **Roteador gratuito** | Regras locais sugerem ferramentas e preparam os prompts | Não |
 | **Chat** | Envia a mensagem para uma ou mais IAs conectadas | Sim, exceto modelos locais |
 | **Equipe de IAs automática** | Coordenador planeja, Executor faz e Auditor revisa | Sim, exceto modelos locais |
