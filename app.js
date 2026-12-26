@@ -993,8 +993,24 @@ function renderTeamDashboard() {
   preview.addEventListener('fullscreenchange',()=>{fullscreen.textContent=document.fullscreenElement?'Sair da tela cheia':'⛶ Tela cheia';});
   const controls=el('div',undefined,'preview-controls');controls.append(version,resolution);
   const actions=el('div',undefined,'preview-controls');actions.append(play,undo,fullscreen,cameraStatus);
-  preview.append(el('h3','CÂMERA DA OBRA'),el('p','Escolha o projeto, cole a resposta da IA e veja a mudança aqui.','muted small-text'),projectBar,controls,screen,actions,manual);
-  layout.append(center,preview);box.append(layout);
+  // Puxando o canto com o mouse a câmera cresce ou diminui, dentro de um limite.
+  const grip=el('button','⤡','cam-grip');grip.type='button';grip.title='Arraste para mudar o tamanho (duplo clique volta ao normal)';grip.setAttribute('aria-label','Mudar o tamanho da câmera');
+  const MIN=360,START=460;let wanted=START;try{wanted=Number(localStorage.getItem('atlas-cam-width'))||START;}catch{}
+  const limit=()=>Math.max(MIN,Math.min(1100,layout.clientWidth-340));
+  const size=()=>layout.style.setProperty('--cam',Math.min(limit(),Math.max(MIN,wanted))+'px');
+  const resize=v=>{wanted=Math.round(Math.min(limit(),Math.max(MIN,v)));size();try{localStorage.setItem('atlas-cam-width',String(wanted));}catch{}};
+  let drag=null;
+  grip.addEventListener('pointerdown',e=>{drag={x:e.clientX,y:e.clientY,w:preview.offsetWidth};grip.setPointerCapture(e.pointerId);e.preventDefault();});
+  grip.addEventListener('pointermove',e=>{if(!drag)return;const dx=drag.x-e.clientX,dy=(e.clientY-drag.y)*16/9;resize(drag.w+(Math.abs(dx)>Math.abs(dy)?dx:dy));});
+  for(const end of ['pointerup','pointercancel'])grip.addEventListener(end,()=>{drag=null;});
+  grip.addEventListener('dblclick',()=>resize(START));
+  grip.addEventListener('keydown',e=>{const step={ArrowLeft:40,ArrowRight:-40}[e.key];if(step){e.preventDefault();resize(preview.offsetWidth+step);}});
+  preview.append(el('h3','CÂMERA DA OBRA'),el('p','Cole a resposta da IA e veja a mudança aqui. Puxe o canto para aumentar.','muted small-text'),controls,screen,actions,manual,grip);
+  const chips=el('nav',undefined,'ai-chips');chips.setAttribute('aria-label','Situação das IAs');
+  const top=el('div',undefined,'team-top');top.append(projectBar,chips);
+  const stage=el('div',undefined,'team-flow');
+  const wires=document.createElementNS('http://www.w3.org/2000/svg','svg');wires.setAttribute('class','team-wires');wires.setAttribute('aria-hidden','true');
+  layout.append(center,preview);stage.append(layout,wires);box.append(top,stage);size();
 
   // ----- Equipe -----
   const team=el('section',undefined,'agents-stage');
@@ -1032,6 +1048,7 @@ function renderTeamDashboard() {
   const update=()=>{
     const next=roles.findIndex((_,i)=>!answered(i));
     const total=roles.filter((_,i)=>answered(i)).length;
+    chips.querySelectorAll('button').forEach((chip,i)=>{chip.className='ai-chip agent-color-'+i+(isOrder(i)?' warn':answered(i)?' done':i===next?' next':'');chip.title=roles[i][0]+': '+(isOrder(i)?'colou a ordem':answered(i)?'respondida':'pendente');});
     progress.textContent=total+' de '+roles.length+' respondidas'+(next<0?' · equipe completa':' · próxima: '+roles[next][0]);
     views.forEach(({card,order,status},i)=>{
       order.value=orderFor(i);
@@ -1055,19 +1072,22 @@ function renderTeamDashboard() {
   job.addEventListener('input',update);
   roles.forEach(([name,role,url],i)=>{
     const card=el('article',undefined,'agent-card agent-color-'+i);
-    card.append(el('span','IA '+(i+1),'agent-index'),el('h3',name),el('p',role,'agent-role'));
+    card.append(el('span',['Ge','GP','Cl','Co','DS','Px','Qw','Ca'][i],'agent-icon'),el('h3','IA '+(i+1)+' : '+name),el('p',role,'agent-role'));
+    const chip=el('button',name,'ai-chip');chip.type='button';
+    chip.addEventListener('click',()=>{card.scrollIntoView({behavior:'smooth',block:'center'});card.querySelector('.agent-go').focus({preventScroll:true});});
+    chips.append(chip);
     const link=el('a','Só abrir ↗','agent-link');link.href=url;link.target='_blank';link.rel='noopener noreferrer';card.append(link);
     const status=el('span','Pendente','agent-status');card.append(status);
     const order=el('textarea');order.readOnly=true;order.rows=4;order.setAttribute('aria-label','Ordem para '+name);
     const response=el('textarea');response.rows=4;response.value=outputs[i]||'';response.placeholder='Cole a resposta';response.setAttribute('aria-label','Resposta de '+name);
-    card.append(el('label','Ordem','agent-label'),order);
+    const seeOrder=el('details',undefined,'agent-order');seeOrder.append(el('summary','Ver ordem'),order);
     card.append(textButton('Copiar e abrir',()=>{
       // Copia e abre no mesmo clique, antes de qualquer espera, para o navegador nao bloquear a aba.
       update();const copying=copyText(order.value,'Ordem copiada. No '+name+', aperte Ctrl+V e Enter.');
       window.open(url,'_blank','noopener,noreferrer');return copying;
     },'agent-copy agent-go'));
     card.append(textButton('Só copiar',()=>{update();copyText(order.value,'Ordem copiada para '+name);},'agent-copy'));
-    card.append(el('label','Resultado','agent-label'),response);
+    card.append(seeOrder,el('label','Resultado','agent-label'),response);
     response.addEventListener('input',()=>{
       outputs[i]=response.value;persist();update();
       if(isOrder(i))return;
@@ -1077,7 +1097,22 @@ function renderTeamDashboard() {
     views.push({card,order,status,response});
     cards.append(card);
   });
-  team.append(toolbar,cards);box.append(team);update();listVersions();refreshProject();
+  team.append(cards,toolbar);stage.insertBefore(team,wires);update();listVersions();refreshProject();
+  // Linhas do coordenador até cada IA (só quando os 8 cartões cabem em uma fileira).
+  const draw=()=>{
+    wires.replaceChildren();if(!stage.clientWidth||!views.length)return;
+    if(views.some(v=>v.card.offsetTop!==views[0].card.offsetTop))return;
+    const base=stage.getBoundingClientRect(),from=job.getBoundingClientRect();
+    const x=from.left+from.width/2-base.left,y=center.getBoundingClientRect().bottom-base.top+2;
+    views.forEach(({card},i)=>{
+      const to=card.getBoundingClientRect(),cx=to.left+to.width/2-base.left,cy=to.top-base.top,mid=(y+cy)/2;
+      const node=(tag,attrs)=>{const n=document.createElementNS(wires.namespaceURI,tag);for(const [k,v] of Object.entries(attrs))n.setAttribute(k,v);return n;};
+      const g=node('g',{class:'agent-color-'+i});
+      g.append(node('path',{d:'M'+(x+(i-3.5)*16)+' '+y+' C '+(x+(i-3.5)*16)+' '+mid+' '+cx+' '+(mid-30)+' '+cx+' '+cy}),node('circle',{cx,cy,r:5}));
+      wires.append(g);
+    });
+  };
+  const watch=new ResizeObserver(()=>{size();draw();});watch.observe(stage);watch.observe(layout);watch.observe(center);watch.observe(job);
 }
 function accountsHubDialog() {
   const b=modal('Central de contas · acesso gratuito',true);
